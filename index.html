@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歩行中の画面表示と視線の実験</title>
+<link rel="stylesheet" href="style.css?v=20261203e">
+</head>
+<body>
+
+<!-- 0. PC以外 -->
+<section id="s-device" class="screen"><div class="wrap">
+  <h1>パソコンで参加してください</h1>
+  <p>この実験はWebカメラ付きのパソコン（ノートPC推奨）と、Google Chrome で参加してください。スマートフォン・タブレットでは参加できません。</p>
+</div></section>
+
+<!-- 1. 説明と同意 -->
+<section id="s-consent" class="screen"><div class="wrap">
+  <h1>歩行中の画面表示と視線の実験</h1>
+  <p>MRゴーグルを付けて歩くときに、画面に表示される案内（UI）が、周りへの注意にどう影響するかを調べる研究です。</p>
+  <div class="card">
+    <h2 style="margin-top:0">実験の内容（約10分）</h2>
+    <ol>
+      <li>カメラの準備と、視線の位置合わせ（画面の点をクリック）</li>
+      <li>歩行中の風景の写真を1枚ずつ見る（1枚3秒）</li>
+      <li>かんたんなアンケート</li>
+    </ol>
+    <h2>データの取り扱い</h2>
+    <ul>
+      <li>Webカメラの<b>映像は保存も送信もしません</b>。ブラウザの中で「画面のどこを見ているか」の座標だけを計算します。</li>
+      <li>送信するのは、視線の座標・アンケートの回答・画面サイズなどです。<b>名前は集めません</b>。ランダムなIDで管理します。</li>
+      <li>データは研究目的にのみ使用します。</li>
+      <li>参加は自由です。途中でいつでもやめられます（タブを閉じるだけで、データは送信されません）。</li>
+    </ul>
+  </div>
+  <label class="check"><input type="checkbox" id="agree"> 上の説明を読み、実験への参加に同意します</label>
+  <div class="row"><button class="primary" id="btnConsent" disabled>次へ</button></div>
+</div></section>
+
+<!-- 2. 環境の準備 -->
+<section id="s-env" class="screen"><div class="wrap">
+  <h1>始める前に、環境を整えてください</h1>
+  <p>Webカメラで目の位置を読み取るため、<b>顔が明るく、はっきり映る</b>ほど精度が上がります。次の項目を確認して、チェックを入れてください。</p>
+  <div class="card">
+    <label class="check"><input type="checkbox" class="envc"> <span><b>メガネを外してください。</b><br><span class="note">レンズの反射で目が読み取れなくなります。外すと画面が見えない場合は、かけたままで構いません（チェックを入れて進んでください）。コンタクトレンズはそのままで大丈夫です。</span></span></label>
+    <label class="check"><input type="checkbox" class="envc"> <span><b>部屋の電気をつけてください。</b><br><span class="note">暗い部屋では顔が読み取れません。</span></span></label>
+    <label class="check"><input type="checkbox" class="envc"> <span><b>顔の正面から光が当たるようにしてください。</b><br><span class="note">窓や照明を背にすると逆光で顔が暗くなります。照明や窓の方を向いて座るのがおすすめです。</span></span></label>
+    <label class="check"><input type="checkbox" class="envc"> <span><b>画面の正面に座り、実験中はなるべく頭を動かさないでください。</b><br><span class="note">ほかのタブやアプリは閉じておくと動作が安定します。</span></span></label>
+  </div>
+  <div class="row"><button class="primary" id="btnEnv" disabled>次へ</button></div>
+</div></section>
+
+<!-- 3. 事前アンケート -->
+<section id="s-pre" class="screen"><div class="wrap">
+  <h1>事前アンケート</h1>
+  <form id="preForm">
+    <div class="q"><span class="label">年齢</span>
+      <select name="age"><option value="">選択してください</option><option>10代</option><option>20代</option><option>30代</option><option>40代</option><option>50代以上</option></select></div>
+    <div class="q"><span class="label">性別（任意）</span>
+      <select name="gender"><option value="">回答しない</option><option>男性</option><option>女性</option><option>その他</option></select></div>
+    <div class="q"><span class="label">普段の視力矯正</span>
+      <div class="opts"><label><input type="radio" name="vision" value="none">なし</label><label><input type="radio" name="vision" value="glasses">メガネ</label><label><input type="radio" name="vision" value="contacts">コンタクト</label></div></div>
+    <div class="q"><span class="label">今、メガネをかけていますか</span>
+      <div class="opts"><label><input type="radio" name="glasses_now" value="no">かけていない</label><label><input type="radio" name="glasses_now" value="yes">かけている</label></div></div>
+    <div class="q"><span class="label">MR・VRゴーグルを使ったことはありますか</span>
+      <div class="opts"><label><input type="radio" name="xr" value="never">ない</label><label><input type="radio" name="xr" value="few">数回ある</label><label><input type="radio" name="xr" value="often">よく使う</label></div></div>
+    <div class="q"><span class="label">歩きながらスマホを見ることはありますか</span>
+      <div class="opts"><label><input type="radio" name="walkphone" value="never">ほとんどない</label><label><input type="radio" name="walkphone" value="sometimes">ときどき</label><label><input type="radio" name="walkphone" value="often">よくある</label></div></div>
+  </form>
+  <p class="err" id="preErr"></p>
+  <div class="row"><button class="primary" id="btnPre">次へ</button></div>
+</div></section>
+
+<!-- 4. カメラの準備 -->
+<section id="s-cam" class="screen"><div class="wrap">
+  <h1>カメラの準備</h1>
+  <p>「カメラを起動」を押し、ブラウザの確認でカメラを<b>許可</b>してください。</p>
+  <div class="row"><button class="primary" id="btnCam">カメラを起動</button></div>
+  <p class="err" id="camErr"></p>
+</div></section>
+<div id="camHint" style="display:none">
+  <p class="big" style="margin:0 0 6px">上の映像を見ながら、<b>顔が枠いっぱいに入るくらいまで、画面に顔を近づけてください。</b></p>
+  <p class="faceMsg" style="margin:0 0 6px"></p>
+  <p class="note" style="margin:0 0 10px">顔が近いほど目が大きく映り、精度が上がります。ただし<b>無理のない範囲</b>で、楽な姿勢を保てる距離にしてください。
+  枠が<b style="color:#2ecc71">緑</b>の状態が続くと、下のボタンが押せるようになります。<br>
+  <b>実験中は、この距離と顔の位置をなるべく動かさないでください。</b></p>
+  <button class="primary" id="btnCamOk">この位置で始める（全画面になります）</button>
+</div>
+
+<!-- 5. ステージ（キャリブレーション・精度確認・本番） -->
+<div id="stage"><div id="stageMsg"></div><div id="faceWarn">顔の位置がずれています。<b>上の映像の枠が緑になるように</b>、画面に顔を近づけて正面に戻してください<br><span class="faceMsg"></span></div><div id="fix">+</div><img id="stim" alt=""></div>
+
+<!-- 6. 本番の説明 -->
+<section id="s-task" class="screen"><div class="wrap">
+  <h1>本番の説明</h1>
+  <div class="card">
+    <p class="big">これから、<b>MRゴーグルを付けて歩いているときの視界</b>の写真が表示されます。<br>
+    <b>あなたが今この道を歩いているつもりで</b>、自然に眺めてください。</p>
+    <ul>
+      <li>写真の前に表示される「＋」を見てください（位置は毎回少し変わります）。</li>
+      <li>写真は<b>全部で <span id="nTrials"></span> 枚</b>です。1枚3秒で自動的に切り替わります。操作は不要です。</li>
+      <li>写真によっては、道案内などの表示（UI）が重なっています。</li>
+      <li>途中で2回、点を見て精度を確認します。</li>
+      <li><b>最後まで、顔の位置と画面との距離をなるべく変えないでください。</b></li>
+    </ul>
+  </div>
+  <div class="row"><button class="primary" id="btnTask">始める</button></div>
+</div></section>
+
+<!-- 7. 事後アンケート -->
+<section id="s-post" class="screen"><div class="wrap">
+  <h1>事後アンケート</h1>
+  <form id="postForm">
+    <div class="q"><span class="label">写真に重なっていた道案内の表示（UI）に気づきましたか</span>
+      <div class="opts"><label><input type="radio" name="noticed_ui" value="always">ほぼ毎回気づいた</label><label><input type="radio" name="noticed_ui" value="sometimes">ときどき気づいた</label><label><input type="radio" name="noticed_ui" value="rarely">ほとんど気づかなかった</label></div></div>
+    <div class="q"><span class="label">UIの内容（文字）を読みましたか</span>
+      <div class="opts"><label><input type="radio" name="read_ui" value="often">よく読んだ</label><label><input type="radio" name="read_ui" value="sometimes">ときどき読んだ</label><label><input type="radio" name="read_ui" value="never">ほとんど読まなかった</label></div></div>
+    <div class="q"><span class="label">写真の中の車・人・段差などの危険に気づきましたか</span>
+      <div class="opts"><label><input type="radio" name="noticed_hazard" value="always">ほぼ毎回気づいた</label><label><input type="radio" name="noticed_hazard" value="sometimes">ときどき気づいた</label><label><input type="radio" name="noticed_hazard" value="rarely">ほとんど気づかなかった</label></div></div>
+    <div class="q"><span class="label">不自然に見える（加工したような）写真はありましたか</span>
+      <div class="opts"><label><input type="radio" name="unnatural" value="none">なかった</label><label><input type="radio" name="unnatural" value="some">少しあった</label><label><input type="radio" name="unnatural" value="many">たくさんあった</label></div></div>
+    <div class="q"><span class="label">実験で表示されたUIの例です。<b>それぞれのUIについて</b>、近いものを選んでください。</span>
+      <div id="uiRate"></div></div>
+    <div class="q"><span class="label">実験中、集中して見ることができましたか</span>
+      <div class="opts"><label><input type="radio" name="focus" value="5">とてもできた</label><label><input type="radio" name="focus" value="4">できた</label><label><input type="radio" name="focus" value="3">ふつう</label><label><input type="radio" name="focus" value="2">あまり</label><label><input type="radio" name="focus" value="1">できなかった</label></div></div>
+    <div class="q"><span class="label">気づいたこと・感想（任意）</span><textarea name="comment" rows="3"></textarea></div>
+  </form>
+  <p class="err" id="postErr"></p>
+  <div class="row"><button class="primary" id="btnPost">送信して終了</button></div>
+</div></section>
+
+<!-- 8. 終了 -->
+<section id="s-end" class="screen"><div class="wrap">
+  <h1 id="endTitle">送信しています…</h1>
+  <p id="endMsg"></p>
+  <div class="row" id="endDl" style="display:none"><button id="btnDl">データをダウンロード</button></div>
+  <p class="note" id="endId"></p>
+</div></section>
+
+<script src="config.js?v=20261203e"></script>
+<script src="https://cdn.jsdelivr.net/npm/webgazer@3.5.3/dist/webgazer.js"></script>
+<script src="app.js?v=20261203e"></script>
+</body>
+</html>
