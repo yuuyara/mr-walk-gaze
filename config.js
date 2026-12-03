@@ -1,6 +1,6 @@
 // 実験の設定（ここだけ書き換えれば動く）
 window.CONFIG = {
-  ENDPOINT: "ここにウェブアプリのURL（/u/4 なし）を貼る",   // Apps Script の …/exec
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbzuAcRqCjkP2WMfOdkzUPLVN2s8dJLMjRUjqZ4U3nF8Wc2RErYyXW3ktGc1ueEqtfGZAg/exec",   // Apps Script の …/exec
   TOKEN: "walkmr2026",                                    // Code.gs の TOKEN と同じ
   STIMULI: "stimuli/stimuli.json",                        // 刺激の一覧
   DISPLAY_MS: 3000,           // 1枚の表示時間（通知が来た直後の視線を見る）
