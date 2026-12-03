@@ -65,3 +65,7 @@ body.calib-cam.face-bad #faceWarn { display:block; }
 .scale .end { font-size:11px; color:var(--muted); }
 .scale label { display:flex; flex-direction:column; align-items:center; cursor:pointer; padding:2px 6px; color:var(--text); font-size:13px; }
 .scale input { margin:0 0 2px; }
+
+/* 本番中の一時停止：顔が戻っても映像を出し続ける（再開ボタンを押すまで） */
+body.calib-cam.pause-cam #webgazerVideoContainer { display:block !important; }
+body.pause-cam #faceWarn { display:none !important; }

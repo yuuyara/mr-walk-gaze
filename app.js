@@ -16,9 +16,9 @@ const until = (el, ev = "click") => new Promise(r => el.addEventListener(ev, r, 
 // ---------- 記録するデータ ----------
 const R = {
   participant_id: "P" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6),
-  started_at: new Date().toISOString(), sim: SIM, version: "2026-12-v2",
+  started_at: new Date().toISOString(), sim: SIM, version: "2026-12-v3",
   env: { ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: devicePixelRatio },
-  env_check: null, pre: null, post: null, calibrations: [], midchecks: [], trials: [], events: [], face_log: [], face_at_start: null,
+  env_check: null, pre: null, post: null, calibrations: [], midchecks: [], trials: [], events: [], face_log: [], face_at_start: null, pauses: [],
 };
 const log = (type, extra = {}) => R.events.push({ type, t: Math.round(performance.now()), ...extra });
 
@@ -85,7 +85,7 @@ function startFaceMonitor() {
   }, 200);
 }
 // 「OK」が1秒続いたら進めるようにする。20秒たっても近づけない人は、そのまま進めるようにする
-async function waitFaceOk(btn) {
+async function waitFaceOk(btn, recordStart = true) {
   const label = btn.textContent; btn.disabled = true;
   const t0 = performance.now(); let okSince = null;
   while (true) {
@@ -95,7 +95,8 @@ async function waitFaceOk(btn) {
     const clicked = await Promise.race([until(btn).then(() => true), sleep(200).then(() => false)]);
     if (clicked && !btn.disabled) break;
   }
-  R.face_at_start = { ...face, forced: face.status !== "ok" };
+  if (recordStart) R.face_at_start = { ...face, forced: face.status !== "ok" };
+  return face.status !== "ok";   // true = 顔がOKでないまま進んだ
 }
 
 // ---------- ステージ ----------
@@ -194,35 +195,76 @@ function buildTrials() {
 function imageSide() { return Math.min(innerWidth, innerHeight) * 0.88; }
 function imageRect() { const s = imageSide(); return { left: (innerWidth - s) / 2, top: (innerHeight - s) / 2, width: s, height: s }; }
 
+// 本番中に顔がずれたか（1秒以上「OKでない」状態が続くと body.face-bad が付く）
+const faceBad = () => !SIM && document.body.classList.contains("face-bad");
+// 待つ間に顔がずれたら false を返して途中で止める
+async function watchedSleep(ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) { if (faceBad()) return false; await sleep(Math.min(100, end - performance.now())); }
+  return true;
+}
+// 一時停止：映像と枠を出し、顔が戻って「再開」を押すまで待つ
+async function pauseForFace(info) {
+  const t0 = performance.now();
+  $("#stim").style.display = "none"; $("#fix").style.display = "none";
+  stageOn(true); document.body.classList.add("pause-cam"); showCompactVideo(true);
+  msg.style.pointerEvents = "auto";
+  msg.innerHTML = `<p class="big" style="margin:0 0 8px">顔の位置がずれたため、一時停止しました</p>`
+    + `上の映像の枠が<b style="color:#2ecc71">緑</b>になるように、画面に顔を近づけて正面に戻してください。<br>`
+    + `<span class="faceMsg"></span><br><br><button class="primary" id="btnResume">再開する（同じ写真からやり直します）</button>`;
+  const forced = await waitFaceOk($("#btnResume"), false);
+  msg.style.pointerEvents = "none"; msg.textContent = "";
+  showCompactVideo(false); document.body.classList.remove("pause-cam");
+  R.pauses.push({ ...info, pause_ms: Math.round(performance.now() - t0), forced });
+  stageOn(false);
+  for (const n of [3, 2, 1]) { msg.innerHTML = `<span class="count">${n}</span>`; await sleep(FAST ? 150 : 700); }
+  msg.textContent = "";
+}
+const MAX_RETRY = 3;   // 同じ写真でやり直す上限（超えたらそのまま記録し、face_issue を付ける）
+
 async function runTrials(list) {
   stageOn(false);
   const img = $("#stim"), fix = $("#fix"), T = FAST ? 800 : C.DISPLAY_MS;
   const checkAt = [];   // 途中の精度確認を等間隔に入れる
   for (let k = 1; k <= C.N_CHECKS; k++) checkAt.push(Math.round(list.length * k / (C.N_CHECKS + 1)));
+  const checksDone = new Set();
   R.midchecks = [];
-  for (let i = 0; i < list.length; i++) {
-    if (checkAt.includes(i) && i > 0) {
+  for (let i = 0, retry = 0; i < list.length; i++) {
+    if (checkAt.includes(i) && i > 0 && !checksDone.has(i)) {
+      checksDone.add(i);
       img.style.display = "none"; fix.style.display = "none";
       const head = `<p class="big" style="margin:0 0 16px">写真は残り <b>${list.length - i}</b> 枚です</p>`;
       R.midchecks.push({ before_trial: i, ...(await validate([[50, 50], [25, 25], [75, 75]], head)) });
       stageOn(false);
     }
     const t = list[i];
+    if (faceBad() && retry < MAX_RETRY) { await pauseForFace({ before_trial: i, scene: t.scene, phase: "before" }); }
     const r = imageRect();
     // 「＋」の位置を画像中央から少しずらす（毎回中央から見始めるのを防ぐ）
     const fu = .5 + (Math.random() * 2 - 1) * C.FIX_JITTER, fv = .5 + (Math.random() * 2 - 1) * C.FIX_JITTER;
     Object.assign(fix.style, { left: (r.left + r.width * fu) + "px", top: (r.top + r.height * fv) + "px" });
     img.style.display = "none"; fix.style.display = "block"; simTarget = [r.left + r.width * fu, r.top + r.height * fv];
     t.fix = [+fu.toFixed(3), +fv.toFixed(3)];
-    img.src = t.img; await Promise.all([img.decode().catch(() => {}), sleep(FAST ? 300 : C.FIXATION_MS)]);
-    Object.assign(img.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-    fix.style.display = "none"; img.style.display = "block";
-    simTarget = [r.left + r.width * (.3 + Math.random() * .4), r.top + r.height * (.3 + Math.random() * .4)];
-    rec = []; const t0 = performance.now(); await sleep(T); const samples = rec; rec = null;
+    img.src = t.img;
+    const tf = performance.now(); await img.decode().catch(() => {});
+    let ok = await watchedSleep(Math.max(0, (FAST ? 300 : C.FIXATION_MS) - (performance.now() - tf)));
+    let samples = [], t0 = performance.now();
+    if (ok) {
+      Object.assign(img.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      fix.style.display = "none"; img.style.display = "block";
+      simTarget = [r.left + r.width * (.3 + Math.random() * .4), r.top + r.height * (.3 + Math.random() * .4)];
+      rec = []; t0 = performance.now(); ok = await watchedSleep(T); samples = rec; rec = null;
+    }
+    if (!ok && retry < MAX_RETRY) {   // 顔がずれた：中断して同じ写真からやり直す
+      retry++;
+      await pauseForFace({ trial: i, scene: t.scene, retry, phase: samples.length ? "display" : "fixation", shown_ms: samples.length ? Math.round(performance.now() - t0) : 0 });
+      i--; continue;
+    }
     // 視線は画像に対する正規化座標 [u, v, ミリ秒] で保存（画像外も残す。解析で除外）
     t.pts = samples.map(([x, y, ts]) => [+((x - r.left) / r.width).toFixed(4), +((y - r.top) / r.height).toFixed(4), Math.round(ts - t0)]);
     t.rect = [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; t.order = i;
-    R.trials.push(t);
+    t.retries = retry; if (!ok) t.face_issue = true;
+    R.trials.push(t); retry = 0;
   }
   img.style.display = "none"; stageOff();
 }
