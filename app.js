@@ -16,7 +16,7 @@ const until = (el, ev = "click") => new Promise(r => el.addEventListener(ev, r, 
 // ---------- 記録するデータ ----------
 const R = {
   participant_id: "P" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6),
-  started_at: new Date().toISOString(), sim: SIM, version: "2026-12-v3",
+  started_at: new Date().toISOString(), sim: SIM, version: "2026-12-v4",
   env: { ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: devicePixelRatio },
   env_check: null, pre: null, post: null, calibrations: [], midchecks: [], trials: [], events: [], face_log: [], face_at_start: null, pauses: [],
 };
@@ -121,13 +121,13 @@ function showCompactVideo(on) {
   } else hideVideo();
 }
 
-async function calibrate() {
+async function calibrate(rounds = C.CALIB_ROUNDS) {
   stageOn(true); showCompactVideo(true);
   const pts = []; for (const y of [10, 50, 90]) for (const x of [10, 50, 90]) pts.push([x, y]);
   const t0 = performance.now();
-  for (let round = 1; round <= C.CALIB_ROUNDS; round++) {
+  for (let round = 1; round <= rounds; round++) {
     for (const [i, [px, py]] of shuffle([...pts]).entries()) {
-      msg.innerHTML = `赤い点の<b>中心を見ながら</b>クリックしてください<br>${round} / ${C.CALIB_ROUNDS} 周目（${i + 1} / 9）`;
+      msg.innerHTML = `赤い点の<b>中心を見ながら</b>クリックしてください<br>${round} / ${rounds} 周目（${i + 1} / 9）`;
       const d = makeDot(px, py); simTarget = [innerWidth * px / 100, innerHeight * py / 100];
       await until(d); d.remove(); await sleep(150);
     }
@@ -160,6 +160,8 @@ async function validate(points, header = "") {
   const side = imageSide();
   return { median_px: Math.round(med), ratio: +(med / side).toFixed(3), n: errs.length, screen: [innerWidth, innerHeight] };
 }
+const MID3 = [[50, 50], [25, 25], [75, 75]];
+const RECALIB_ROUNDS = 2;   // 途中のやり直しは短く
 const VALID5 = [[50, 50], [20, 20], [80, 20], [20, 80], [80, 80]];
 
 // ---------- 刺激と条件の割り当て ----------
@@ -234,7 +236,18 @@ async function runTrials(list) {
       checksDone.add(i);
       img.style.display = "none"; fix.style.display = "none";
       const head = `<p class="big" style="margin:0 0 16px">写真は残り <b>${list.length - i}</b> 枚です</p>`;
-      R.midchecks.push({ before_trial: i, ...(await validate([[50, 50], [25, 25], [75, 75]], head)) });
+      const mc = { before_trial: i, ...(await validate(MID3, head)) };
+      // 精度が落ちていたら、その場で短いキャリブレーション（2周）をやり直して、もう一度確認する
+      if (mc.ratio > C.MAX_ERR_RATIO) {
+        stageOn(false); stage.classList.add("calib");
+        msg.style.pointerEvents = "auto";
+        msg.innerHTML = `<p class="big" style="margin:0 0 8px">視線の位置が少しずれてきました</p>`
+          + `画面との距離と顔の位置を確かめてから、短い位置合わせ（約1分）をします。<br><br><button class="primary" id="btnRecal">位置合わせを始める</button>`;
+        await until($("#btnRecal")); msg.style.pointerEvents = "none";
+        const ms = await calibrate(RECALIB_ROUNDS);
+        mc.recalib = { ...(await validate(MID3)), calib_ms: ms, rounds: RECALIB_ROUNDS };
+      }
+      R.midchecks.push(mc);
       stageOn(false);
     }
     const t = list[i];
